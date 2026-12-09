@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mizo Academy — Learn Irish Sign Language</title>
+  <meta name="description" content="Learn everyday Irish Sign Language signs with the Mizo recognition model as your practice partner." />
+
+  <!-- Don't leak the local URL to the font/CDN hosts. -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+
+  <!--
+    Content Security Policy. The page is static with no user-generated markup, so this is
+    defence in depth: it pins which origins may serve scripts/styles/fonts and blocks
+    plugins, <base> hijacking and form submission to third parties.
+    'unsafe-inline' / 'unsafe-eval' are required by the pre-paint theme script and by the
+    MediaPipe WASM runtime and cannot be removed without breaking the app.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; child-src blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'" />
+
+  <script>
+    // Apply saved appearance preferences before first paint so the page never
+    // flashes light theme. Keep the storage key in sync with js/settings.js.
+    (function () {
+      var html = document.documentElement;
+      try {
+        var saved = JSON.parse(localStorage.getItem('mizo-academy.settings.v1') || '{}') || {};
+        // Only known preference values are honoured — stored data is not trusted.
+        if (!saved || typeof saved !== 'object') saved = {};
+        var THEMES = ['light', 'dark', 'system'];
+        var SIZES = ['normal', 'large', 'xlarge'];
+        var theme = THEMES.indexOf(saved.theme) >= 0 ? saved.theme : 'system';
+        var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        html.setAttribute('data-theme', theme === 'dark' || (theme === 'system' && systemDark) ? 'dark' : 'light');
+        html.setAttribute('data-text-size', SIZES.indexOf(saved.textSize) >= 0 ? saved.textSize : 'normal');
+        // Strict booleans only, matching js/settings.js.
+        if (saved.contrast === true) html.setAttribute('data-contrast', 'high');
+        if (saved.motion === true) html.setAttribute('data-motion', 'reduce');
+        if (saved.font === true) html.setAttribute('data-font', 'readable');
+        if (saved.focus === true) html.setAttribute('data-focus', 'strong');
+      } catch (e) {
+        html.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <span class="brand-mark">M</span>
+      <span class="brand-text">
+        <strong>Mizo Academy</strong>
+        <small>Learn Irish Sign Language</small>
+      </span>
+    </a>
+
+    <div class="topbar-right">
+      <span class="status-chip" id="modelStatus" data-state="loading">LOADING MODEL…</span>
+      <div class="course-meter">
+        <span class="course-meter-label" id="progressLabel">0 of 4 signs learned</span>
+        <div class="meter"><span id="progressFill"></span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <h2>Unit 1 — Everyday signs</h2>
+        <p>Four signs to start a conversation.</p>
+      </div>
+
+      <ol class="lesson-list" id="lessonList"></ol>
+
+      <div class="sidebar-foot">
+        <p>Detection powered by the <strong>Mizo</strong> ISL model — it currently knows hello, thanks, yes and no.</p>
+        <div class="sidebar-foot-links">
+          <button class="link-btn" data-action="reset-progress">Reset progress</button>
+          <a class="link-btn" href="roadmap.html">Product roadmap</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="stage" id="main"></main>
+  </div>
+
+  <!-- Settings + accessibility, pinned bottom-right -->
+  <div class="settings" id="settings">
+    <div class="settings-panel" id="settingsPanel" role="dialog" aria-label="Settings and accessibility" tabindex="-1" hidden>
+      <div class="settings-head">
+        <h2>Settings</h2>
+        <button type="button" class="settings-close" id="settingsClose" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="settings-group" role="radiogroup" aria-labelledby="setAppearance">
+        <p class="settings-label" id="setAppearance">Appearance</p>
+        <div class="seg">
+          <label><input type="radio" name="theme" value="light" /><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark" /><span>Dark</span></label>
+          <label><input type="radio" name="theme" value="system" /><span>System</span></label>
+        </div>
+      </div>
+
+      <div class="settings-group" role="radiogroup" aria-labelledby="setTextSize">
+        <p class="settings-label" id="setTextSize">Text size</p>
+        <div class="seg">
+          <label><input type="radio" name="textSize" value="normal" /><span>Normal</span></label>
+          <label><input type="radio" name="textSize" value="large" /><span>Large</span></label>
+          <label><input type="radio" name="textSize" value="xlarge" /><span>X-Large</span></label>
+        </div>
+      </div>
+
+      <div class="settings-group" role="group" aria-labelledby="setAccess">
+        <p class="settings-label" id="setAccess">Accessibility tools</p>
+
+        <label class="switch">
+          <span class="switch-text">
+            <strong>High contrast</strong>
+            <small>Darker text, stronger borders</small>
+          </span>
+          <input type="checkbox" id="optContrast" />
+        </label>
+
+        <label class="switch">
+          <span class="switch-text">
+            <strong>Reduce motion</strong>
+            <small>Turns off animations and smooth scrolling</small>
+          </span>
+          <input type="checkbox" id="optMotion" />
+        </label>
+
+        <label class="switch">
+          <span class="switch-text">
+            <strong>Readable font</strong>
+            <small>Wider spacing, plainer letterforms</small>
+          </span>
+          <input type="checkbox" id="optFont" />
+        </label>
+
+        <label class="switch">
+          <span class="switch-text">
+            <strong>Strong focus ring</strong>
+            <small>Makes keyboard position obvious</small>
+          </span>
+          <input type="checkbox" id="optFocus" />
+        </label>
+      </div>
+
+      <button type="button" class="btn ghost full" id="settingsReset">Reset all settings</button>
+    </div>
+
+    <button type="button" class="settings-fab" id="settingsFab"
+            aria-expanded="false" aria-controls="settingsPanel"
+            aria-label="Open settings and accessibility options">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="3.2"></circle>
+        <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.11a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.11A1.7 1.7 0 0 0 4.66 8.6a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.11a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.11a1.7 1.7 0 0 0-1.49 1z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!--
+    Third-party libraries are version-pinned and integrity-checked (SRI), so a changed or
+    compromised CDN file is refused by the browser instead of executed.
+    To upgrade: bump the version here AND in js/camera.js (locateFile), then regenerate the
+    hash with:
+      curl -s <url> | openssl dgst -sha384 -binary | openssl base64 -A
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"
+          integrity="sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre"
+          crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/holistic@0.5.1675471629/holistic.js"
+          integrity="sha384-uPgv3xhUPhBy7PuniMrm0xGTB8Wme5XMJWg98sFaqvxMAbPeOSa2De2R46nuG8Sw"
+          crossorigin="anonymous"></script>
+
+  <!-- App scripts — order matters -->
+  <script src="js/config.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/settings.js"></script>
+</body>
+</html>
