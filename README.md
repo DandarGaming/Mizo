@@ -1,465 +1,261 @@
-<div align="center">
+# Mizo Academy
 
-# Mizo
-### Real-Time Irish Sign Language Recognition with LSTM & MediaPipe
+**A four-lesson Irish Sign Language taster that runs in a browser tab.**
 
-*Classify ISL gestures live through your webcam using deep learning — or try it instantly in your browser.*
+Watch a sign, copy it, and let the Mizo recognition model tell you the moment it
+recognises what your hands are doing. No install, no account, no video ever leaving
+the machine.
 
-[![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
-[![TF.js](https://img.shields.io/badge/TF.js-Web%20Demo-FF6F00?style=for-the-badge&logo=tensorflow&logoColor=white)](https://www.tensorflow.org/js)
-[![MediaPipe](https://img.shields.io/badge/MediaPipe-Holistic-0097A7?style=for-the-badge&logo=google&logoColor=white)](https://mediapipe.dev/)
-[![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
-[![Jupyter](https://img.shields.io/badge/Notebook-Jupyter-F37626?style=for-the-badge&logo=jupyter&logoColor=white)](https://jupyter.org/)
-
-[Getting Started](#getting-started) · [Web Demo](#web-demo) · [How It Works](#how-it-works) · [Report Bug](../../issues) · [Request Feature](../../issues)
-
-</div>
-
-## Table of Contents
-
-- [About](#about)
-- [Web Demo](#web-demo)
-- [Features](#-features)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#-project-structure)
-- [Getting Started](#getting-started)
-- [How It Works](#how-it-works)
-- [Model Architecture](#model-architecture)
-- [Usage](#usage)
-- [Evaluation](#evaluation)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-- [License](#license)
-- [Acknowledgements](#acknowledgements)
+<p align="center">
+  <img alt="Unit 1: hello, thanks, yes, no" src="https://img.shields.io/badge/Unit%201-hello%20%C2%B7%20thanks%20%C2%B7%20yes%20%C2%B7%20no-1A3FFF" />
+  <img alt="Runs client-side" src="https://img.shields.io/badge/inference-in%20the%20browser-12B76A" />
+  <img alt="No backend" src="https://img.shields.io/badge/backend-none-lightgrey" />
+</p>
 
 ---
 
-## About
+## The idea in one paragraph
 
-Mizo is a real-time gesture and action recognition model powered by **MediaPipe Holistic**, **TensorFlow LSTM**, and **OpenCV**. It extracts **1,662 body keypoints per frame** by covering pose, face, and both hands and sequences them over 60 frames, and feeds them through a stacked LSTM network to classify what Irish Sign Language sign is being performed which is all live through your webcam.
-
-The project now ships in two forms: a **Jupyter notebook** for training and local inference, and a **browser-based web demo** powered by TensorFlow.js that runs entirely client-side with no installation required.
-
-> Built to be extended — add your own gestures or sign language vocabulary by simply updating the `actions` array and re-collecting data.
+Most sign language demos stop at a label on screen — *HELLO, 94%* — and leave you
+guessing whether your handshape actually looked like the one in the picture. This
+project flips that around: the label is the *reward*, not the point. Each lesson asks
+you to hold a sign steady until the model sits above 70% confidence for about a
+second. Your own camera feed becomes the feedback loop, and progress is saved so you
+can come back to the sign that is still giving you trouble.
 
 ---
 
-## Web Demo
+## Quick start
 
-The web demo runs **entirely in your browser** — no Python, no server, no install. It loads the exported TF.js model and the StandardScaler JSON directly, then mirrors the full notebook inference pipeline client-side.
+The model weights and the scaler are fetched with `fetch`, and the webcam needs a
+secure context — so serving the folder is not optional. Opening `index.html` from
+disk (`file://`) blocks both.
 
-### Features of the web interface
+```bash
+cd Mizo-Education
+node serve.js           # → http://localhost:5500
+```
 
-- **Live webcam feed** with MediaPipe Holistic landmark overlays rendered on a canvas
-- **Real-time predictions** — rolling 60-frame buffer feeds the LSTM every 6 frames (~10 Hz at 60 fps)
-- **Confidence HUD** — per-class score bars and a radar minimap in the sidebar
-- **Thermal filter toggle** — an orange-tinted thermal-style overlay for landmark visualisation
-- **Submit / record panel** — record a 60-frame sequence, get an auto-predicted label, and export to JSON for dataset contribution
-- **Demo-stub mode** — gracefully falls back if the model assets are missing, so the UI still runs
+Point a browser at that URL and allow the camera when asked.
+`node serve.js 8080` picks a different port.
 
-### File structure
+`serve.js` is a dependency-free Node script (no `npm install`). It is deliberately
+preferred over `python -m http.server` because it sets the security headers described
+[below](#privacy-and-security) and refuses anything that resolves outside the folder.
+
+**Requirements:** a modern Chrome, Edge, Firefox or Safari build, and a webcam.
+TensorFlow.js 4.22.0 and MediaPipe Holistic 0.5.1675471629 are pulled from jsDelivr.
+
+The app lives in [`Mizo-Education/`](Mizo-Education/); every file path in this
+document is relative to that folder.
+
+---
+
+## What is in the unit
+
+| # | Sign | As Gaeilge | Shape in one line |
+|---|------|------------|-------------------|
+| 1 | Hello | *Dia dhuit* | Open palm, small wave from the wrist |
+| 2 | Thank you | *Go raibh maith agat* | Fingertips leave the chin, move forward |
+| 3 | Yes | *Tá* | Relaxed fist nodding forward |
+| 4 | No | *Níl* | Short, crisp wag of the fingers |
+
+Content lives in `js/lessons.js` — summary, four coaching tips, and a demo clip for
+each sign. The `label` field on a lesson is the wire between the course and the
+model: it must match an entry in `ACTION_LABELS` (`js/config.js`), because that is how
+a live prediction is matched to the lesson you are on.
+
+---
+
+## A lesson, from the learner's side
+
+**1 · Watch.** The demo clip plays next to four written cues. Hands are easy to
+misread from a video alone, so the tips describe the part that carries the meaning —
+head height for *hello*, chin contact for *thank you*, wrist movement rather than
+arm movement for *yes*.
+
+**2 · Sign it back.** Pressing **Enable camera** starts the webcam, the MediaPipe
+landmark overlay, and the scoring loop. The target class appears on a badge, the ring
+stays empty while you are off-sign, and the per-class score bars show what the model
+thinks you are doing — including when it thinks you are signing *yes* during the
+*hello* lesson.
+
+**3 · Hold it.** When the target class is the top prediction at ≥ 70% confidence, the
+ring fills. It drains at 1.6× speed the moment the sign drops, so a flicker of correct
+handshape does not count. Holding for 1.2 s completes the lesson.
+
+**4 · Keep it.** Learned signs are stored in `localStorage`, ticked in the sidebar and
+counted in the header meter. **Reset progress** clears them; the settings panel has
+its own reset for preferences only.
+
+If the detector cannot load — no network, a blocked CDN, a model file that will not
+parse — the header chip flips to **DETECTOR OFFLINE** and a **Mark as learned** button
+appears. The course stays walkable; only the scoring is missing.
+
+---
+
+## Under the hood
+
+Everything below runs on the visitor's machine. The browser does the inference and
+nothing is sent anywhere.
 
 ```
-Mizo-website/
-├── index.html              # Single-page application shell
-├── css/styles.css          # Dark HUD theme (CSS variables)
+ webcam frame
+      │
+      ▼
+ MediaPipe Holistic ──► pose 33×4 + face 468×3 + hand 21×3 + hand 21×3
+      │                         = 1,662 numbers per frame
+      ▼
+ StandardScaler  z = (x − mean) / std   ← values shipped in Model/scaler.json
+      │
+      ▼
+ rolling 60-frame window
+      │
+      ▼
+ TensorFlow.js LSTM (softmax over 4 classes)
+      │
+      ▼
+ prediction every 6th frame (~10 Hz)  ──►  ring, live label, score bars
+```
+
+- `js/model.js` — loads `Model/model.json` + `Model/scaler.json`, validates that both
+  scaler arrays really are 1,662 finite numbers, warms the graph up with a zero tensor
+  so the first real prediction does not stall, and runs the forward pass inside
+  `tf.tidy()`.
+- `js/camera.js` — `getUserMedia` at 640×480, MediaPipe Holistic, the canvas overlay,
+  and one keypoint vector per frame handed to the app.
+- `js/app.js` — hash routing (`#/lesson/<id>`), rendering, and the scoring loop that
+  turns a prediction into a completed lesson.
+- `js/config.js` — the single place to change model paths, class order, the 70%
+  threshold, the 60-frame window, the 1.2 s hold and the decay rate.
+
+Missing body parts are zero-filled rather than skipped, so the vector shape never
+drifts — the model always sees exactly 1,662 values.
+
+---
+
+## Settings and accessibility
+
+The gear in the bottom-right corner opens a panel that works in both themes and is
+itself keyboard-reachable:
+
+- **Appearance** — Light, Dark, or System (follows the OS and updates live).
+- **Text size** — Normal, Large, X-Large.
+- **High contrast** — heavier text and borders.
+- **Reduce motion** — no animations, no smooth scrolling.
+- **Readable font** — wider letter and line spacing, plainer letterforms.
+- **Strong focus ring** — an obvious keyboard position indicator.
+
+Preferences persist under `mizo-academy.settings.v1`. A small inline script in
+`<head>` replays them before first paint, so the page never flashes white on a dark
+setup. Escape or a click elsewhere closes the panel.
+
+The page is built to be scanned rather than read: headings are real headings, the
+practice ring has a percentage in text, the live region announces state changes, and
+the model status chip carries a `data-state` for colour-blind-safe wording.
+
+---
+
+## Privacy and security
+
+There is no backend, no login and no upload, so the usual server-side risks have no
+surface here. What *is* left, and what has been done about it:
+
+- **The camera is opt-in.** `getUserMedia` is only called on a click, the stream is
+  stopped on "Stop camera", on navigation and on unload, and frames never leave the
+  tab. Only a four-number softmax result exists outside the model.
+- **Dependencies are pinned and integrity-checked.** TF.js and MediaPipe carry exact
+  versions plus SRI `integrity` hashes, so a swapped CDN file is refused instead of
+  executed. `js/camera.js` pins the same MediaPipe version for its WASM assets.
+  Recompute a hash with
+  `curl -s <url> | openssl dgst -sha384 -binary | openssl base64 -A`.
+- **CSP** — `<meta http-equiv="Content-Security-Policy">` in `index.html` limits scripts,
+  styles, fonts and `connect` to this origin plus the two allowlisted CDNs, and blocks
+  `object-src`, `<base>` hijacking and third-party form posts.
+  `'unsafe-inline'` / `'unsafe-eval'` are unavoidable (pre-paint theme script, MediaPipe
+  WASM), so treat the policy as defence in depth, not as XSS immunity.
+- **Response headers** from `serve.js`: `nosniff`, `X-Frame-Options: DENY` with
+  `frame-ancestors 'none'`, `strict-origin-when-cross-origin` referrer policy,
+  `Permissions-Policy: camera=(self)` with microphone and everything else denied,
+  `Cross-Origin-Opener-Policy: same-origin`, and `no-store`.
+- **Path traversal** is blocked: URLs are percent-decoded, NUL-checked, normalised, and
+  anything resolving outside the folder gets a 403.
+- **Stored data is untrusted.** Both the pre-paint script and `js/settings.js` allowlist
+  theme and text-size values, so hand-edited storage can only select known options.
+  Progress is filtered against the current curriculum on load.
+- **No HTML injection path.** All markup is built from the static `LESSONS` /
+  `ACTION_LABELS` data; the lesson route is regex-constrained (`[a-z]+`) and resolved
+  against the curriculum. Nothing from the URL, the camera or the model reaches
+  `innerHTML`.
+
+Honest limits: this is a client-side demo, so progress is advisory — a learner can edit
+their own `localStorage`. And `serve.js` is a development server; put it behind a real
+host that serves the same headers over HTTPS.
+
+---
+
+## Project layout
+
+```
+Mizo-Education/
+├── index.html            # single page: header, sidebar, stage, settings, toasts
+├── serve.js              # local static server with security headers and no deps
+├── css/styles.css        # theme tokens, layout, every data-* accessibility state
 ├── js/
-│   ├── config.js           # MODEL_PATH, ACTION_LABELS, thresholds
-│   ├── main.js             # Boot sequence — wires all modules
-│   ├── model.js            # TF.js model load, scaler, inference loop
-│   ├── holistic.js         # MediaPipe Holistic initialisation
-│   ├── camera.js           # Webcam capture & render loop
-│   ├── ui.js               # HUD helpers, status badge, radar, clock
-│   ├── submit.js           # Record panel, in-memory queue, JSON export
-│   └── thermal.js          # Thermal colour-map filter
-├── Model/
-│   ├── model.json          # TF.js model graph
-│   ├── group1-shard1of1.bin# Weight shard
-│   └── scaler.json         # StandardScaler mean & std (1662 values each)
-└── gifs/                   # Sign demonstration GIFs (hello, thanks, yes, no)
-    ├── hello.gif
-    ├── thanks.gif
-    ├── yes.gif
-    └── no.gif
+│   ├── config.js         # model paths, class order, thresholds, hold timing
+│   ├── lessons.js        # Unit 1 content + curriculum lookups
+│   ├── progress.js       # localStorage progress
+│   ├── model.js          # TF.js model, scaler, keypoints, rolling window
+│   ├── camera.js         # webcam, MediaPipe Holistic, landmark overlay
+│   ├── app.js            # routing, rendering, practice scoring
+│   └── settings.js       # theme + accessibility preferences
+├── Model/                # model.json, weight shard, scaler.json
+└── gifs/                 # demo clip per sign
 ```
 
-### Customising the web demo
-
-Edit `js/config.js` to point at your own model and update the class labels:
-
-```javascript
-const MODEL_PATH       = 'Model/model.json';
-const SCALER_PATH      = 'Model/scaler.json';
-const ACTION_LABELS    = ['HELLO', 'THANKS', 'YES', 'NO'];  // must match training order
-const CONFIDENCE_THRESHOLD = 0.65;   // predictions below this show as "···"
-const PRED_EVERY       = 6;          // run inference every N frames
-const SEQUENCE_LEN     = 60;         // must match model input shape
-```
+Script order in `index.html` matters: `config → lessons → progress → model → camera → app → settings`.
 
 ---
 
-## ✨ Features
+## Teaching it another sign
 
-- 📷 **Live webcam feed** with styled, colour-coded landmark overlays
-- 🦴 **Full-body keypoint extraction** — pose (132), face (1404), left hand (63), right hand (63)
-- 🧠 **Stacked LSTM model** with L2 regularisation and LayerNormalization
-- 📊 **TensorBoard integration** for real-time training visualisation
-- ⏱️ **Early stopping** with best-weight restoration and adaptive learning rate scheduling
-- 🎛️ **HUD overlay** during data collection — progress bars, countdown timer, live recording indicator
-- 🔢 **On-screen confidence bars** per action with a tunable per-class threshold
-- 📱 **TFLite export** for mobile deployment
-- 🌐 **TF.js export** for browser-based deployment (no server required)
-- 💾 **Model & scaler persistence** via `.keras` and `.pkl` files for reproducible inference
+1. Collect data and retrain — see the [Mizo model README on `main`](https://github.com/DandarGaming/Mizo/blob/main/README.md)
+   for the notebook, the 150 × 60-frame collection step and the TF.js export.
+2. Append the class to `ACTION_LABELS` in `js/config.js`, in training order. The index
+   is what the model's softmax position means.
+3. Add a lesson object to `LESSONS` in `js/lessons.js`; its `label` must equal the new
+   class name, `number` sets the order, `tips` wants four concrete observations.
+4. Drop a clip into `gifs/` and point the lesson's `gif` at it.
+5. Export again and replace `Model/model.json`, the weight shard and `scaler.json`
+   together — a model with an old scaler will silently predict nonsense.
 
----
-
-## Tech Stack
-
-| Library | Version | Purpose |
-|---|---|---|
-| `TensorFlow / Keras` | 2.x | LSTM model building and training |
-| `TensorFlow.js` | Latest | In-browser inference |
-| `MediaPipe` | Latest | Holistic keypoint detection (Python & browser) |
-| `OpenCV` | 4.x | Webcam capture and frame rendering |
-| `NumPy` | Latest | Keypoint array manipulation |
-| `scikit-learn` | Latest | Data splitting, scaling, evaluation |
-| `Matplotlib` | Latest | Frame visualisation |
-| `TensorBoard` | Bundled | Training metrics logging |
+The rest of the app is data-driven, so no other file needs to change.
 
 ---
 
-## 📁 Project Structure
+## What this is not
 
-```
-mizo/
-│
-├── mizo.ipynb              # Main notebook (steps 1–11)
-├── mizo_V2.77.ipynb        # Latest notebook version
-│
-├── Models/
-│   ├── Keras/
-│   │   ├── Mizo.keras      # Saved model (primary format)  ← generated after training
-│   │   └── Mizo.h5         # Saved model (legacy format)   ← generated after training
-│   ├── TFJS/
-│   │   ├── model.json      # TF.js model graph             ← generated after export
-│   │   └── *.bin           # Weight shards
-│   ├── TFLITE/
-│   │   └── Mizo.tflite     # TFLite model for mobile       ← generated after conversion
-│   └── scaler.pkl          # Fitted StandardScaler         ← generated after training
-│
-├── Mizo-website/           # Browser-based web demo
-│   ├── index.html
-│   ├── css/styles.css
-│   ├── js/                 # config, model, holistic, camera, ui, submit, thermal
-│   ├── Model/              # TF.js model.json + .bin + scaler.json
-│   └── gifs/               # Sign demonstration GIFs
-│
-├── MP_Data/                # Keypoint data             ← generated during collection
-│   ├── <action>/
-│   │   ├── 0/
-│   │   │   ├── 0.npy
-│   │   │   └── ...
-│   │   └── ...
-│   └── ...
-│
-└── Logs/                   # TensorBoard logs          ← generated during training
-    └── YYYYMMDD-HHMMSS/
-```
+Being clear about this is more useful than a longer feature list:
+
+- **It knows four signs.** Anything outside *hello, thanks, yes, no* is either one of
+  those or noise. The score bars will happily top out at 99% on the wrong class.
+- **Confidence is not correctness.** A high softmax value means the model is sure of
+  itself, not that the sign was made well.
+- **Signing varies.** Regional preference, handedness, signing speed and body type all
+  shift what a sign looks like. This was trained on a small number of signers in one
+  region.
+- **It is not a tutor.** It scores shapes in a 60-frame window; it cannot tell you that
+  your handshape is right in a dialect it has never seen. The clips are a guide, and a
+  Deaf tutor is the reference.
+- **It is a demo, by one developer,** built as a starting point rather than a product.
 
 ---
 
-## Getting Started
-
-### Prerequisites
-
-- Python **3.9+**
-- A working **webcam**
-- [Jupyter Notebook](https://jupyter.org/install) or JupyterLab
-
-### Installation
-
-**1. Clone the repository**
-
-```bash
-git clone https://github.com/DandarGaming/Mizo
-cd mizo
-```
-
-**2. (Recommended) Create a virtual environment**
-
-```bash
-python -m venv venv
-source venv/bin/activate        # macOS / Linux
-venv\Scripts\activate           # Windows
-```
-
-**3. Install dependencies**
-
-```bash
-pip install tensorflow opencv-python mediapipe scikit-learn matplotlib
-```
-
-### Running the Notebook
-
-```bash
-jupyter notebook mizo_V2.77.ipynb
-```
-
-> ⚠️ **Always run Cell 1 first** every time you open the notebook — it imports all required libraries.
-
-Then follow the numbered sections **1 → 11** in order.
-
-### Running the Web Demo
-
-Serve the `Mizo-website/` folder from any static file server:
-
-```bash
-cd Mizo-website
-python -m http.server 8000
-# then open http://localhost:8000 in your browser
-```
-
-> ⚠️ The web demo **must be served over HTTP/HTTPS** — opening `index.html` directly as a `file://` URL will block webcam access and model loading due to browser security restrictions.
-
----
-
-## How It Works
-
-### 1. Keypoint Extraction
-
-MediaPipe Holistic detects landmarks across the full body each frame. These are flattened into a single vector of **1,662 values**:
-
-| Region | Landmarks | Values |
-|---|---|---|
-| Pose | 33 | 132 (x, y, z, visibility) |
-| Face | 468 | 1404 (x, y, z) |
-| Left Hand | 21 | 63 (x, y, z) |
-| Right Hand | 21 | 63 (x, y, z) |
-| **Total** | | **1,662** |
-
-The web demo replicates this extraction in `js/model.js → extractKeypoints()`, mirroring the Python `extract_keypoints()` function exactly.
-
-### 2. Data Collection
-
-For each action in the `actions` array, the system records **150 sequences × 60 frames**. A HUD overlay guides recording with a countdown timer, dual progress bars (frames and sets), and a live recording indicator dot. Keypoints for each frame are saved as `.npy` files under `MP_Data/`.
-
-### 3. Preprocessing
-
-- Keypoints are normalised with `StandardScaler` (fit on training data only)
-- The fitted scaler is saved to `scaler.pkl` — **required at inference time**
-- For the web demo, the scaler is exported to `scaler.json` (mean & std arrays of 1662 values) and applied in `js/model.js → scalerTransform()`
-- Labels are one-hot encoded with `to_categorical`
-
-### 4. Training
-
-The LSTM model trains for up to **2,000 epochs** with:
-- **Early stopping** (`patience=75`) monitoring validation loss, restoring best weights
-- **ReduceLROnPlateau** — reduces learning rate by a factor of 0.8 after 20 epochs of no improvement, down to a minimum of `1e-5`
-
-### 5. Real-Time Inference
-
-The live detection loop (identical in both notebook and web demo):
-
-1. Captures a frame from the webcam
-2. Extracts and scales keypoints using the saved scaler
-3. Appends to a rolling **60-frame window**
-4. Runs a prediction once the window is full
-5. Displays confidence bars and the recognised action on screen
-
-> Press **`x`** at any time to exit the live feed gracefully (notebook only).
->
-> Press **`p`** at any time to pause the live feed (notebook only).
-
----
-
-## Model Architecture
-
-```
-Input Shape: (60, 1662)
-│
-├── LSTM(64, return_sequences=True, activation='tanh', kernel_regularizer=L2)
-├── LayerNormalization()
-├── Dropout(0.4)
-│
-├── LSTM(64, return_sequences=False, activation='tanh', kernel_regularizer=L2)
-├── LayerNormalization()
-├── Dropout(0.4)
-│
-├── Dense(32, activation='relu', kernel_regularizer=L2)
-├── LayerNormalization()
-├── Dropout(0.4)
-│
-└── Dense(num_actions, activation='softmax')
-
-Optimiser : AdamW (lr=0.0005, weight_decay=1e-4)
-Loss      : Categorical Crossentropy
-Metric    : Categorical Accuracy
-```
-
----
-
-## Usage
-
-### Defining Actions
-
-Edit the `actions` array in **Section 4** of the notebook to include any gestures or signs you want to recognise:
-
-```python
-actions = np.array(["hello", "thanks", "yes", "no"])  # customise freely
-```
-
-Update `ACTION_LABELS` in `js/config.js` to match when deploying to the web demo.
-
-### Monitoring Training with TensorBoard
-
-```bash
-tensorboard --logdir=Logs
-```
-Then open `http://localhost:6006` in your browser.
-
-### Saving & Loading the Model
-
-```python
-# Save (primary format)
-model.save("Mizo.keras")
-model.save("Mizo.h5")  # legacy
-
-# Load full model
-from tensorflow.keras.models import load_model
-model = load_model("Mizo.keras")
-
-# Load weights only (emergency recovery)
-model.load_weights("Mizo.keras")
-```
-
-### Exporting to TFLite
-
-```python
-import tensorflow as tf
-
-model = tf.keras.models.load_model("Mizo.keras")
-converter = tf.lite.TFLiteConverter.from_keras_model(model)
-
-# Required for LSTM support
-converter.target_spec.supported_ops = [
-    tf.lite.OpsSet.TFLITE_BUILTINS,
-    tf.lite.OpsSet.SELECT_TF_OPS
-]
-converter._experimental_lower_tensor_list_ops = False
-converter.optimizations = [tf.lite.Optimize.DEFAULT]
-
-tflite_model = converter.convert()
-with open("Mizo.tflite", "wb") as f:
-    f.write(tflite_model)
-
-print(f"TFLite model saved — {len(tflite_model) / 1024:.1f} KB")
-```
-
-### Exporting to TF.js
-
-> ⚠️ `tensorflowjs` has known install issues on Windows due to a `uvloop` dependency. The recommended approach is to mock the broken modules so only the Keras converter is loaded — no CLI or extra installs needed.
-
-```python
-import sys
-from unittest.mock import MagicMock
-import tensorflow as tf
-
-# Mock modules that break on Windows — not needed for Keras conversion
-sys.modules['tensorflow_decision_forests'] = MagicMock()
-sys.modules['uvloop'] = MagicMock()
-sys.modules['tensorflow_hub'] = MagicMock()
-sys.modules['jax'] = MagicMock()
-
-from tensorflowjs.converters import keras_h5_conversion
-
-model = tf.keras.models.load_model("Mizo.keras")
-keras_h5_conversion.save_keras_model(model, "Mizo_tfjs/")
-
-print("TF.js model saved to Mizo_tfjs/")
-```
-
-This produces `model.json` and one or more `.bin` weight shards. Copy these into `Mizo-website/Model/` to update the web demo. No precision is lost — weights are exported as `float32` by default.
-
-> ⚠️ **Always load `scaler.pkl` / `scaler.json` alongside the model** — keypoints must be scaled before inference regardless of export format.
-
-### Tuning the Confidence Threshold
-
-```python
-threshold = 0.65  # raise for stricter predictions, lower for more sensitivity
-```
-
-In the web demo, adjust `CONFIDENCE_THRESHOLD` in `js/config.js`.
-
----
-
-## Evaluation
-
-After training, evaluate the model with:
-
-```python
-from sklearn.metrics import multilabel_confusion_matrix, accuracy_score
-
-yhat  = model.predict(X_test)
-ytrue = np.argmax(y_test, axis=1).tolist()
-yhat  = np.argmax(yhat,   axis=1).tolist()
-
-multilabel_confusion_matrix(ytrue, yhat)  # per-class TP/FP/TN/FN breakdown
-accuracy_score(ytrue, yhat)               # overall accuracy
-```
-
----
-
-## Roadmap
-
-- ✅ Full-body keypoint extraction with MediaPipe Holistic
-- ✅ Custom data collection pipeline with HUD overlay
-- ✅ Stacked LSTM model with L2 regularisation and LayerNormalization
-- ✅ TensorBoard logging + early stopping + learning rate scheduling
-- ✅ Real-time inference with confidence visualisation
-- ✅ Export model to TensorFlow Lite for mobile deployment
-- ✅ Export model to TensorFlow.js for web deployment
-- ✅ Browser-based web demo (no install required)
-- ⬜ Add more ISL signs / expand vocabulary
-- ⬜ GUI wrapper for non-technical users
-
-Have an idea? [Open a feature request](../../issues)
-
----
-
-## Contributing
-
-Contributions are what make open source projects great. Any contribution you make is **greatly appreciated**.
-
-1. **Fork** the repository
-2. Create your feature branch: `git checkout -b feature/AmazingFeature`
-3. Commit your changes: `git commit -m 'Add some AmazingFeature'`
-4. Push to the branch: `git push origin feature/AmazingFeature`
-5. **Open a Pull Request**
-
-Please make sure your changes don't break existing notebook cells and include comments where relevant.
-
----
-
-## License
-
-Distributed under the MIT License. See [`LICENSE`](LICENSE) for more information.
-
----
-
-## Acknowledgements
-
-- [MediaPipe by Google](https://mediapipe.dev/) — for the powerful holistic landmark detection (Python & browser)
-- [TensorFlow / Keras](https://www.tensorflow.org/) — for the deep learning framework
-- [TensorFlow.js](https://www.tensorflow.org/js) — for enabling in-browser inference with no server required
-- [Nicholas Renotte](https://github.com/nicknochnack) — whose action detection tutorials inspired this project
-- [OpenCV](https://opencv.org/) — for real-time computer vision tooling
-
----
-
-<div align="center">
-
-If you found this project useful, consider giving it a star⭐ — it helps a lot!
-
-</div>
+## Credit
+
+Recognition is the [Mizo](https://github.com/DandarGaming/Mizo/blob/main/README.md)
+model: MediaPipe Holistic keypoints, a StandardScaler fitted on the training split, and
+a stacked LSTM trained in Keras and exported to TensorFlow.js. `Mizo-Education/` is the
+teaching layer on top of it — lesson content, practice scoring, accessibility and
+persistence. Model training, the notebooks and the exported weights also live in this
+repository under [`Models/`](Models/) and the two `.ipynb` files.
